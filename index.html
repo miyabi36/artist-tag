@@ -554,6 +554,7 @@
           <option value="e">e 건수</option>
           <option value="ratio">e 비율</option>
           <option value="mixed" selected>혼합</option>
+          <option value="rnd">랜덤</option>
         </select>
       </label>
       <label class="filter-wrap" id="filter-wrap" hidden>
@@ -650,6 +651,11 @@ const SORTS = {
   mixed: { label: '혼합',   key: cMixed },
 };
 function sortNames(names) {
+  if (state.sort === "rnd") {
+    const a = names.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
   const key = (SORTS[state.sort] || SORTS.e).key;
   return names.slice().sort((a, b) => (key(b) || 0) - (key(a) || 0)
                                       || a.localeCompare(b));
