@@ -41,6 +41,7 @@
   <span id="count"></span>
   <span class="spacer"></span>
   <select id="batch" aria-label="편"><option value="">전체 편</option></select>
+  <select id="sort" aria-label="정렬"><option value="cur">현재정렬</option><option value="abc">알파벳정렬</option><option value="rnd">랜덤정렬</option></select>
   <input id="q" type="search" placeholder="작가 검색" aria-label="작가 검색">
 </header>
 <details><summary>공통 생성 설정</summary><dl id="settings"></dl></details>
@@ -61,7 +62,13 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const SIZE = 60;
-let all = [], list = [], page = 0, cur = 0;
+let all = [], list = [], page = 0, cur = 0, rnd = new Map();
+
+function shuffle() {
+  const idx = all.map((_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  rnd = new Map(idx.map((v, k) => [all[v], k]));
+}
 
 const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
 
@@ -86,6 +93,9 @@ function filter() {
   const q = $("q").value.trim().toLowerCase().replace(/^@/, "");
   const b = Number($("batch").value);
   list = all.filter((a) => (!q || a.n.toLowerCase().includes(q)) && (!b || a.b.includes(b)));
+  const m = $("sort").value;
+  if (m === "abc") list.sort((x, y) => x.n.localeCompare(y.n, "en", { sensitivity: "base" }));
+  else if (m === "rnd") list.sort((x, y) => rnd.get(x) - rnd.get(y));
   page = 0;
   render();
 }
@@ -120,6 +130,7 @@ $("prev").onclick = () => { page--; render(); scrollTo(0, 0); };
 $("next").onclick = () => { page++; render(); scrollTo(0, 0); };
 $("q").oninput = filter;
 $("batch").onchange = filter;
+$("sort").onchange = () => { if ($("sort").value === "rnd") shuffle(); filter(); };
 
 fetch("data.json")
   .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
