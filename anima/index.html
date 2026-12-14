@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANIMA 추천 아티스트</title>
+<style>
+  :root { --bg:#0e1014; --panel:#161a22; --line:#262d3c; --text:#e6e9ef; --muted:#7b8597; --accent:#6aa9ff; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px "Pretendard","Segoe UI","Malgun Gothic",system-ui,sans-serif; }
+  header { position:sticky; top:0; z-index:1; display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 14px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header .spacer { flex:1; }
+  a { color:var(--accent); }
+  button, select, input { background:#1d2330; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font:inherit; }
+  button { cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  details { padding:8px 14px; border-bottom:1px solid var(--line); }
+  dt { color:var(--muted); margin-top:8px; }
+  dd { margin:2px 0 0; user-select:all; word-break:break-word; }
+  #grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; padding:14px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; cursor:pointer; padding:0; text-align:left; }
+  .card:hover, .card:focus-visible { border-color:var(--accent); }
+  .card img { display:block; width:100%; aspect-ratio:640/438; object-fit:contain; background:#000; }
+  .card span { display:flex; justify-content:space-between; gap:8px; padding:6px 8px; }
+  .card small { color:var(--muted); white-space:nowrap; }
+  nav { display:flex; justify-content:center; gap:10px; align-items:center; padding:0 0 20px; }
+  dialog { width:min(1320px,96vw); max-height:94vh; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  dialog::backdrop { background:rgba(0,0,0,.8); }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+  .bar b { font-size:15px; margin-right:auto; }
+  .shots { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr)); gap:8px; }
+  .shots img { width:100%; max-height:76vh; object-fit:contain; background:#000; }
+</style>
+</head>
+<body>
+<header>
+  <b>ANIMA 추천 아티스트</b>
+  <a href="../">NAID5F 뷰어</a>
+  <span id="count"></span>
+  <span class="spacer"></span>
+  <select id="batch" aria-label="편"><option value="">전체 편</option></select>
+  <input id="q" type="search" placeholder="작가 검색" aria-label="작가 검색">
+</header>
+<details><summary>공통 생성 설정</summary><dl id="settings"></dl></details>
+<main id="grid">불러오는 중…</main>
+<nav><button id="prev">이전</button><span id="page"></span><button id="next">다음</button></nav>
+<dialog id="dlg">
+  <div class="bar">
+    <b id="d-name"></b>
+    <button id="d-copy">@태그 복사</button>
+    <span id="d-links"></span>
+    <button id="d-prev" aria-label="이전 작가">←</button>
+    <button id="d-next" aria-label="다음 작가">→</button>
+    <button id="d-close">닫기</button>
+  </div>
+  <div class="shots" id="d-shots"></div>
+</dialog>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const SIZE = 60;
+let all = [], list = [], page = 0, cur = 0;
+
+const el = (tag, props = {}) => Object.assign(document.createElement(tag), props);
+
+function render() {
+  const pages = Math.max(1, Math.ceil(list.length / SIZE));
+  page = Math.max(0, Math.min(page, pages - 1));
+  $("grid").replaceChildren(...list.slice(page * SIZE, (page + 1) * SIZE).map((a, k) => {
+    const card = el("button", { className: "card", type: "button" });
+    const cap = el("span");
+    cap.append(el("b", { textContent: a.n }), el("small", { textContent: `${a.b.join(",")}편 · ${a.i.length}장` }));
+    card.append(el("img", { src: a.i[0] ? "img/" + a.i[0] : "", alt: a.n, loading: "lazy" }), cap);
+    card.onclick = () => open(page * SIZE + k);
+    return card;
+  }));
+  $("count").textContent = `${list.length.toLocaleString()}명`;
+  $("page").textContent = `${page + 1} / ${pages}`;
+  $("prev").disabled = page === 0;
+  $("next").disabled = page === pages - 1;
+}
+
+function filter() {
+  const q = $("q").value.trim().toLowerCase().replace(/^@/, "");
+  const b = Number($("batch").value);
+  list = all.filter((a) => (!q || a.n.toLowerCase().includes(q)) && (!b || a.b.includes(b)));
+  page = 0;
+  render();
+}
+
+function open(i) {
+  if (i < 0 || i >= list.length) return;
+  cur = i;
+  const a = list[i];
+  $("d-name").textContent = a.n;
+  $("d-copy").textContent = "@태그 복사";
+  $("d-links").replaceChildren(...a.u.flatMap((u, k) =>
+    [el("a", { href: u, target: "_blank", rel: "noopener noreferrer", textContent: `원글${a.u.length > 1 ? k + 1 : ""}` }), " "]));
+  $("d-shots").replaceChildren(...a.i.map((f) => el("img", { src: "img/" + f, alt: a.n })));
+  $("d-prev").disabled = i === 0;
+  $("d-next").disabled = i === list.length - 1;
+  if (!$("dlg").open) $("dlg").showModal();
+}
+
+$("d-copy").onclick = async () => {
+  await navigator.clipboard.writeText("@" + list[cur].n);
+  $("d-copy").textContent = "복사됨";
+};
+$("d-prev").onclick = () => open(cur - 1);
+$("d-next").onclick = () => open(cur + 1);
+$("d-close").onclick = () => $("dlg").close();
+$("dlg").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") open(cur - 1);
+  if (e.key === "ArrowRight") open(cur + 1);
+});
+$("prev").onclick = () => { page--; render(); scrollTo(0, 0); };
+$("next").onclick = () => { page++; render(); scrollTo(0, 0); };
+$("q").oninput = filter;
+$("batch").onchange = filter;
+
+fetch("data.json")
+  .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+  .then((d) => {
+    all = d.artists;
+    const batches = [...new Set(all.flatMap((a) => a.b))].sort((x, y) => x - y);
+    $("batch").append(...batches.map((b) => el("option", { value: b, textContent: `${b}편` })));
+    $("settings").append(...d.settings.flatMap(([k, v, note]) =>
+      [el("dt", { textContent: note ? `${k} — ${note}` : k }), el("dd", { textContent: v })]));
+    filter();
+  })
+  .catch((e) => { $("grid").textContent = "불러오기 실패: " + e.message; });
+</script>
+</body>
+</html>
